@@ -868,6 +868,34 @@ const HTML_PAGE = `<!doctype html>
       <div id="ftGroups" class="row" style="margin-top:6px; gap:10px;"></div>
       <div id="ftMsg" class="meta-line"></div>
     </div>
+    <div class="card" id="patCard">
+      <div class="card-title">🏅 CAN SLIM · VCP 조회 — 저장된 종목 중 해당하는 종목 찾기</div>
+      <div style="font-size:12.5px; line-height:1.5;">재무가 저장된 종목 가운데 <b>52주 고가 -25% 이내</b>인 종목만 골라 일별 시세로 오닐의 <b>CAN SLIM</b>(판정 가능한 항목)과 미너비니의 <b>VCP</b>(변동성 수축 패턴)에 해당하는지 판정합니다. 합산 점수는 만들지 않고 항목별 <span style="color:#16a34a; font-weight:700;">충족</span>·<span style="color:#dc2626; font-weight:700;">미충족</span>·<span style="color:#94a3b8;">판정 불가</span>를 보여 줍니다. <b>매수 신호가 아니라 조건 점검표</b>입니다(실무 기법이며 학술 검증된 규칙이 아님). 한 번 조회할 때 시장 DB를 약 40만 행 읽습니다(하루 한도 500만 행).</div>
+      <div class="row" style="margin-top:8px;">
+        <button class="primary" onclick="patRun()">CAN SLIM · VCP 조회</button>
+        <button onclick="patCsv()">CSV 저장</button>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <label style="font-size:12.5px;">시가총액 ≥ <input type="number" id="patMinCap" value="500" min="0" step="100" style="width:80px;"> 억원</label>
+        <label style="font-size:12.5px;">20일 평균 거래대금 ≥ <input type="number" id="patMinTv" value="1" min="0" step="1" style="width:60px;"> 억원</label>
+        <select id="patFilter" onchange="patRender()" title="결과 표에 보여 줄 종목">
+          <option value="any">보기: CAN SLIM 근접 이상 또는 VCP 형태 충족 이상</option>
+          <option value="cs">보기: CAN SLIM 해당·부분</option>
+          <option value="vcp">보기: VCP 해당·형태 충족</option>
+          <option value="both">보기: 둘 다</option>
+          <option value="all">보기: 후보 전체</option>
+        </select>
+      </div>
+      <div id="patMsg" class="meta-line"></div>
+      <div id="patOut"></div>
+      <details class="adv"><summary>판정 방법과 한계 (펼치기)</summary>
+        <div class="meta-line" style="line-height:1.6;">
+        <b>CAN SLIM(오닐)</b> — 종목 항목 6개: C 최근 분기 EPS +25% 이상 · A 최근 3년 연간 EPS 각각 +25% 이상 · A ROE 17% 이상 · S 유통주식수 감소·유지(+0.5% 이하) · L 6개월 수익률 상대강도 상위 20%(시장 DB 전 종목 대비 백분위 80 이상, 오닐의 RS Rating 대용) · N 52주 고가 -15% 이내(대용). M(시장 방향: 코스피가 50일선 위이고 50일선이 20거래일 전보다 높음)은 모든 종목에 같아서 종목 판정에서 빼고 위에 따로 표시합니다. <b>I(기관 수급)</b>는 자료가 없어 판정하지 않습니다. 판정: 6개 모두 충족 = 해당, 미충족 없이 판정 불가만 있음 = 부분, 미충족 1개 = 근접, 2개 이상 = 미해당. 종목분석 탭의 CAN SLIM 점검표와 같은 함수·같은 기준입니다.<br>
+        <b>VCP(미너비니)</b> — 수치로 정의된 규칙이 아니라 "수축이 점점 작아지는 베이스"라는 형태 설명입니다. 이 앱은 다음을 사전에 고정해 종가로 판정합니다(원전의 값이 아니고 과거 자료로 최적화하지 않음): 최근 120거래일 최고가를 베이스 고점으로 보고(15거래일 이상 지나야 함), 4% 이상 내렸다가 4% 이상 반등하는 조정을 수축으로 센다 → 수축 2~6회, 수축마다 직전보다 얕고 저점이 높아짐, 첫 수축 ≤ 40%, 마지막 수축 ≤ 10%, 최근 10일 거래량 ÷ 직전 50일 ≤ 0.8, 현재가가 피벗(마지막 수축 직전 고점) +5% 이내. 모두 충족하면 <b>형태 충족</b>이고, 여기에 트렌드 템플릿 7개 조건까지 모두 충족하면 <b>해당</b>입니다. 시세 이력이 짧아 트렌드 템플릿 일부를 판정할 수 없으면 "형태 충족 · 추세 일부 판정 불가"로 표시합니다.<br>
+        <b>한계</b> — 일별 고가·저가가 없어 종가로만 계산하므로 장중 기준보다 수축 폭이 작게 나옵니다. 52주 고가 -25% 밖의 종목은 계산량을 줄이려고 처음부터 뺍니다. 시세 이력이 100거래일 미만이거나 하루 ±31% 변동(분할·감자 미수정 의심)·12일 넘는 시세 누락이 있으면 판정하지 않습니다. 표본은 재무를 저장해 둔 종목뿐입니다. 이 결과가 이후 수익을 예측한다는 검증은 이 앱에서 하지 않았습니다(백테스트 탭 확장 과제).
+        </div>
+      </details>
+    </div>
     <div class="card" id="ftOut"><div class="meta-line">「저장된 종목 불러오기·계산」을 누르면 표가 여기에 나타납니다.</div></div>
     <details class="card"><summary style="cursor:pointer; font-weight:600;">지표 정의와 읽는 법</summary>
       <div style="font-size:12.5px; line-height:1.6; margin-top:6px;">
@@ -4430,23 +4458,14 @@ function anRenderTrend(c) {
       '<div style="font-size:12px; margin-top:6px; padding:6px 10px; background:#f8fafc; border:1px solid var(--border); border-radius:8px;"><b>8. RS Rating ≥ 70 (참고·대용, 위 개수에 미포함)</b> ' + (t.rs6 ? mk(t.rs6.pct >= 70) + ' — 최근 6개월(' + t.rs6.from + '~' + t.rs6.to + ') 수익률 ' + anPct(t.rs6.ret) + ', 저장된 ' + t.rs6.n + '개 종목 중 상위 ' + (100 - t.rs6.pct).toFixed(0) + '% (백분위 ' + t.rs6.pct.toFixed(0) + ')' : '<span style="color:#94a3b8;">판정 불가</span> — 저장된 전 종목 시세가 부족') + '<div style="font-size:11px; color:var(--text-muted);">원전은 12개월 가중 성과를 전 종목과 비교합니다. 여기서는 저장된 6개월(126거래일) 시세와 거래대금 상위 종목군만 쓰므로 근사치입니다.</div></div>' +
       '<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">고가·저가는 종가 기준이며 원전은 장중 고저가입니다.</div>';
   }
-  // CAN SLIM — 숫자로 명확히 판정 가능한 C, A, N만
+  // CAN SLIM — 숫자로 명확히 판정 가능한 항목만(C, A, S, L, M, N). 판정 규칙은 anCanslimItems(조회 화면과 공용)
   const L = c.list; const last = L[L.length - 1];
   const epsRow = c.qg ? c.qg.rows.find(function (x) { return x.name === 'EPS'; }) : null;
   const cg = epsRow ? epsRow.g[0] : null;
-  const e3 = L.slice(-3).map(function (d) { return d.epsYoy; });
-  const a1 = (e3.length === 3 && e3.every(anFin)) ? e3.every(function (v) { return v >= 0.25; }) : null;
-  const roeL = last ? last.roe : null;
-  const nPass = (t && t.ok) ? t.belowHi <= 0.15 : null;
-  const cs = [
-    ['C 당기 분기 이익 +25% 이상', cg == null ? null : cg >= 0.25, '최근 분기 EPS YoY ' + anPct(cg) + ' (분기 단독 지배주주순이익 ÷ 유통주식수. 분기 주식수는 직전 공시값을 이월한 경우가 있고, 주식수가 30% 넘게 달라졌으면 N/A)'],
-    ['A 최근 3년 연간 EPS 증가율 각각 +25% 이상', a1, '최근 3년 EPS YoY: ' + e3.map(function (v) { return anPct(v, 0); }).join(' / ')],
-    ['A ROE 17% 이상', anFin(roeL) ? roeL >= 0.17 : null, '최근 연간 ROE ' + anPct(roeL)],
-    ['S 유통주식수 감소 또는 유지 (공급 축소)', anFin(last.shareChg) ? last.shareChg <= 0.005 : null, '유통주식수 전년 대비 ' + anPct(last.shareChg) + ((t && t.ok && anFin(t.volRatio)) ? ' · 최근 거래량은 50일 평균의 ' + t.volRatio.toFixed(2) + '배(오닐: 돌파 시 +40~50% 이상)' : '')],
-    ['L 주도주 (6개월 상대강도 상위 20%)', (t && t.ok && t.rs6) ? t.rs6.pct >= 80 : null, (t && t.ok && t.rs6) ? '백분위 ' + t.rs6.pct.toFixed(0) + ' (대용: 오닐 RS Rating ≥ 80, 6개월·저장 종목군 기준)' : '전 종목 시세 부족'],
-    ['M 시장 방향 (코스피 > 50일선, 50일선 상승)', (t && t.ok && t.market) ? (t.market.up && t.market.rising) : null, (t && t.ok && t.market) ? '코스피 ' + Math.round(t.market.close).toLocaleString() + ' vs 50일선 ' + Math.round(t.market.sma50).toLocaleString() + (t.market.rising ? ' (상승 중)' : ' (하락 중)') + ' · 오닐은 신규 고점 분산일 등으로 판단하므로 대용' : '코스피 지수 이력 부족'],
-    ['N 신고가 근처 (52주 고가 대비 -15% 이내)', nPass, (t && t.ok) ? '고가 대비 -' + (t.belowHi * 100).toFixed(1) + '% (오닐은 차트 패턴의 피벗 돌파로 판단 — 15%는 대용 기준)' : '일별 시세 필요'],
-  ];
+  const tOk = !!(t && t.ok);
+  const cs = anCanslimItems(
+    { cg: cg, e3: L.slice(-3).map(function (d) { return d.epsYoy; }), roe: last ? last.roe : null, shareChg: last ? last.shareChg : null },
+    { ok: tOk, volRatio: tOk ? t.volRatio : null, rsPct: (tOk && t.rs6) ? t.rs6.pct : null, market: tOk ? t.market : null, belowHi: tOk ? t.belowHi : null });
   const ctab = '<div style="overflow-x:auto;"><table class="an-tbl"><thead><tr><th style="text-align:left;">항목</th><th>결과</th><th style="text-align:left;">값</th></tr></thead><tbody>' +
     cs.map(function (x) { return '<tr><td class="an-first" style="text-align:left;">' + x[0] + '</td><td>' + mk(x[1]) + '</td><td style="text-align:left;">' + x[2] + '</td></tr>'; }).join('') + '</tbody></table></div>' +
     '<div style="font-size:11px; color:var(--text-muted); margin-top:4px;"><b>판정하지 않은 항목:</b> I(기관 매수 추이) — 기관 수급 자료가 DB에 없습니다. S·L·M은 가진 자료로 만든 <b>대용 판정</b>이라 원전 기준과 다릅니다.</div>';
@@ -5698,6 +5717,301 @@ function guideOpen(id) {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'fin_screening.csv'; a.click();
     }
     // ===== /재무 스크리닝 =====
+
+    // ===== CAN SLIM·VCP 판정(순수 함수) =====
+    // 화면의 「CAN SLIM · VCP 조회」와 종목분석의 CAN SLIM 점검표가 같은 함수를 쓴다. 입력만 같으면 결과가 같다.
+    // 증거 수준: 둘 다 실무 기법(오닐 「How to Make Money in Stocks」, 미너비니 「Trade Like a Stock Market Wizard」)이며 학술 검증된 규칙이 아니다.
+    //   VCP는 수치로 정의된 규칙이 아니라 "수축이 점점 작아지는 베이스"라는 형태 설명이다. 아래 수치(4%·120일·40%·10%·0.8 등)는 이 앱이 사전에 고정한 값이며
+    //   원전의 값이 아니고 과거 자료로 최적화하지도 않았다. 일별 고저가가 없어 종가만 쓴다(장중 고저 기준보다 수축 폭이 작게 나온다).
+    const VCP_P = { swing: 0.04, look: 120, minBase: 15, minBars: 100, tMin: 2, tMax: 6, firstMax: 0.40, lastMax: 0.10, volMax: 0.8, ext: 0.05 };
+    // CAN SLIM 점검표(종목분석 카드·조회 화면 공용). f = 재무 입력 {cg: 최근 분기 EPS YoY, e3: 최근 3년 연간 EPS YoY 배열, roe, shareChg},
+    // p = 시세 입력 {ok: 일별 시세 판정 가능 여부, volRatio, rsPct: 6개월 수익률 백분위, market: {close, sma50, up, rising}, belowHi: 52주 고가 대비 하락률(0.1=10% 아래)}.
+    // 반환: [항목, 충족(true/false/null=판정 불가), 값 설명]. 항목 글자의 첫 글자가 C/A/S/L/M/N. I(기관 수급)는 자료가 없어 판정하지 않는다.
+    function anCanslimItems(f, p) {
+      const t = p || {};
+      const e3 = f.e3 || [];
+      const a1 = (e3.length === 3 && e3.every(anFin)) ? e3.every(function (v) { return v >= 0.25; }) : null;
+      return [
+        ['C 당기 분기 이익 +25% 이상', f.cg == null ? null : f.cg >= 0.25, '최근 분기 EPS YoY ' + anPct(f.cg) + ' (분기 단독 지배주주순이익 ÷ 유통주식수. 분기 주식수는 직전 공시값을 이월한 경우가 있고, 주식수가 30% 넘게 달라졌으면 N/A)'],
+        ['A 최근 3년 연간 EPS 증가율 각각 +25% 이상', a1, '최근 3년 EPS YoY: ' + e3.map(function (v) { return anPct(v, 0); }).join(' / ')],
+        ['A ROE 17% 이상', anFin(f.roe) ? f.roe >= 0.17 : null, '최근 연간 ROE ' + anPct(f.roe)],
+        ['S 유통주식수 감소 또는 유지 (공급 축소)', anFin(f.shareChg) ? f.shareChg <= 0.005 : null, '유통주식수 전년 대비 ' + anPct(f.shareChg) + ((t.ok && anFin(t.volRatio)) ? ' · 최근 거래량은 50일 평균의 ' + t.volRatio.toFixed(2) + '배(오닐: 돌파 시 +40~50% 이상)' : '')],
+        ['L 주도주 (6개월 상대강도 상위 20%)', anFin(t.rsPct) ? t.rsPct >= 80 : null, anFin(t.rsPct) ? '백분위 ' + t.rsPct.toFixed(0) + ' (대용: 오닐 RS Rating ≥ 80, 6개월·저장 종목군 기준)' : '전 종목 시세 부족'],
+        ['M 시장 방향 (코스피 > 50일선, 50일선 상승)', t.market ? (t.market.up && t.market.rising) : null, t.market ? '코스피 ' + Math.round(t.market.close).toLocaleString() + ' vs 50일선 ' + Math.round(t.market.sma50).toLocaleString() + (t.market.rising ? ' (상승 중)' : ' (하락 중)') + ' · 오닐은 신규 고점 분산일 등으로 판단하므로 대용' : '코스피 지수 이력 부족'],
+        ['N 신고가 근처 (52주 고가 대비 -15% 이내)', (t.ok && anFin(t.belowHi)) ? t.belowHi <= 0.15 : null, (t.ok && anFin(t.belowHi)) ? '고가 대비 -' + (t.belowHi * 100).toFixed(1) + '% (오닐은 차트 패턴의 피벗 돌파로 판단 — 15%는 대용 기준)' : '일별 시세 필요'],
+      ];
+    }
+    // CAN SLIM 종목 단위 판정. M(시장)은 모든 종목에 같으므로 종목 판정에서 빼고 화면 위에 따로 보여 준다.
+    // 해당 = 6개 종목 항목 전부 충족 / 부분 = 미충족은 없고 판정 불가가 있음 / 근접 = 미충족 1개 / 미해당 = 미충족 2개 이상
+    function patCanslimState(items) {
+      const own = items.filter(function (x) { return x[0].charAt(0) !== 'M'; });
+      const fails = own.filter(function (x) { return x[1] === false; }), nas = own.filter(function (x) { return x[1] === null; });
+      const letters = function (a) { return a.map(function (x) { return x[0].charAt(0) + (x[0].charAt(0) === 'A' ? (x[0].indexOf('ROE') > 0 ? '(ROE)' : '(EPS)') : ''); }); };
+      const st = fails.length === 0 ? (nas.length === 0 ? 'pass' : 'partial') : fails.length === 1 ? 'near' : 'no';
+      return { state: st, passed: own.length - fails.length - nas.length, total: own.length, fails: letters(fails), nas: letters(nas) };
+    }
+    function patParse(s) {
+      const out = [];
+      String(s || '').split(';').forEach(function (x) { const a = x.split(','), c = Number(a[1]), v = Number(a[2]); if (/^[0-9]{8}$/.test(a[0]) && c > 0) out.push({ d: a[0], c: c, v: (isFinite(v) && v > 0) ? v : 0 }); });
+      out.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+      return out;
+    }
+    function patDayNum(d) { return Date.UTC(+d.slice(0, 4), +d.slice(4, 6) - 1, +d.slice(6, 8)) / 86400000; }
+    // 시세 점검: 통과하면 null, 아니면 판정하지 않는 이유. refDate = 시장 DB의 마지막 거래일.
+    function patClean(h, refDate) {
+      if (h.length < VCP_P.minBars) return '일별 시세 ' + h.length + '일뿐이라 판정하지 않음(최소 ' + VCP_P.minBars + '일 필요)';
+      for (let i = 1; i < h.length; i++) {
+        if (Math.abs(h[i].c / h[i - 1].c - 1) > 0.31) return '하루 변동이 ±31%를 넘는 날(' + h[i].d + ')이 있어 액면분할·감자 미수정 시세일 수 있음';
+        if (patDayNum(h[i].d) - patDayNum(h[i - 1].d) > 12) return '시세 누락 구간(' + h[i - 1].d + '~' + h[i].d + ') — 거래정지 등';
+      }
+      if (refDate && patDayNum(refDate) - patDayNum(h[h.length - 1].d) > 7) return '최근 시세가 ' + h[h.length - 1].d + '까지만 있음(7일 이상 지연)';
+      return null;
+    }
+    function patAnd(list) { let na = false; for (let i = 0; i < list.length; i++) { if (list[i] === false) return false; if (list[i] === null) na = true; } return na ? null : true; }
+    // 미너비니 트렌드 템플릿 7개 조건(종가 기준). 이력이 모자라면 그 조건만 null(판정 불가): 50일선 50일, 150일선 150일, 200일선 200일, 200일선 21일 전 값 221일, 52주 고저 200일 이상(252일 미만이면 가진 기간의 고저).
+    function patTrend(h) {
+      const n = h.length, cl = h[n - 1].c;
+      const sma = function (k, back) { const e = n - back; if (k > e) return null; let s = 0; for (let i = e - k; i < e; i++) s += h[i].c; return s / k; };
+      const s50 = sma(50, 0), s150 = sma(150, 0), s200 = sma(200, 0), s200p = sma(200, 21);
+      let hi = null, lo = null;
+      if (n >= 200) { const w = h.slice(-252); hi = -Infinity; lo = Infinity; w.forEach(function (x) { if (x.c > hi) hi = x.c; if (x.c < lo) lo = x.c; }); }
+      const gt = function (a, b) { return (a === null || b === null) ? null : a > b; };
+      const f = function (v) { return v === null ? 'N/A' : Math.round(v).toLocaleString('en-US'); };
+      const ck = [
+        { k: 1, label: '주가 > 150일선 그리고 > 200일선', pass: patAnd([gt(cl, s150), gt(cl, s200)]), detail: f(cl) + ' vs 150일 ' + f(s150) + ' / 200일 ' + f(s200) },
+        { k: 2, label: '150일선 > 200일선', pass: gt(s150, s200), detail: f(s150) + ' vs ' + f(s200) },
+        { k: 3, label: '200일선이 21거래일 전보다 높음', pass: gt(s200, s200p), detail: '현재 ' + f(s200) + ' vs 21거래일 전 ' + f(s200p) },
+        { k: 4, label: '50일선 > 150일선 그리고 > 200일선', pass: patAnd([gt(s50, s150), gt(s50, s200)]), detail: '50일 ' + f(s50) },
+        { k: 5, label: '주가 > 50일선', pass: gt(cl, s50), detail: f(cl) + ' vs ' + f(s50) },
+        { k: 6, label: '52주 저가보다 30% 이상 위', pass: lo === null ? null : (cl / lo - 1 >= 0.30), detail: lo === null ? 'N/A(이력 200일 미만)' : '저가 ' + f(lo) + ' 대비 +' + ((cl / lo - 1) * 100).toFixed(1) + '%' },
+        { k: 7, label: '52주 고가의 25% 이내', pass: hi === null ? null : (1 - cl / hi <= 0.25), detail: hi === null ? 'N/A(이력 200일 미만)' : '고가 ' + f(hi) + ' 대비 -' + ((1 - cl / hi) * 100).toFixed(1) + '%' },
+      ];
+      const fails = ck.filter(function (x) { return x.pass === false; }).map(function (x) { return x.k; }), nas = ck.filter(function (x) { return x.pass === null; }).length;
+      return { n: n, s50: s50, s150: s150, s200: s200, s200p: s200p, checks: ck, passed: ck.filter(function (x) { return x.pass === true; }).length, fails: fails, nas: nas, status: fails.length ? 'fail' : (nas ? 'na' : 'pass'), belowHi: hi === null ? null : 1 - cl / hi, hi: hi, lo: lo };
+    }
+    // 종가 지그재그: i0(베이스 고점)부터 th(4%) 이상 내렸다가 th 이상 반등한 것을 수축(고점→저점) 하나로 센다.
+    // 마지막 하락이 th 이상이면 아직 반등 전이라도 진행 중인 수축으로 센다(done=false).
+    function patZigzag(c, i0, th) {
+      const legs = []; let pk = { i: i0, p: c[i0] }, lo = null, hi = null, mode = 'down';
+      for (let i = i0 + 1; i < c.length; i++) {
+        if (mode === 'down') {
+          if (lo === null || c[i] < lo.p) lo = { i: i, p: c[i] };
+          if (lo.p <= pk.p * (1 - th) && c[i] >= lo.p * (1 + th)) { legs.push({ pi: pk.i, pp: pk.p, ti: lo.i, tp: lo.p, depth: 1 - lo.p / pk.p, done: true }); mode = 'up'; hi = { i: i, p: c[i] }; lo = null; }
+          else if (c[i] > pk.p) { pk = { i: i, p: c[i] }; lo = null; }
+        } else {
+          if (c[i] > hi.p) hi = { i: i, p: c[i] };
+          if (c[i] <= hi.p * (1 - th)) { pk = hi; mode = 'down'; lo = { i: i, p: c[i] }; hi = null; }
+        }
+      }
+      if (mode === 'down' && lo !== null && lo.p <= pk.p * (1 - th)) legs.push({ pi: pk.i, pp: pk.p, ti: lo.i, tp: lo.p, depth: 1 - lo.p / pk.p, done: false });
+      return legs;
+    }
+    // VCP 형태 판정(종가·거래량). 반환 state: pass(모든 조건 충족) / fail(미충족 있음) / na(미충족은 없고 거래량 등 판정 불가).
+    function vcpDetect(h) {
+      const P = VCP_P, n = h.length, c = h.map(function (x) { return x.c; });
+      const a0 = n - Math.min(P.look, n);
+      let iH = a0; for (let i = a0; i < n; i++) if (c[i] >= c[iH]) iH = i;
+      const bars = n - 1 - iH, out = { state: 'fail', conds: [], legs: [], T: 0, bars: bars, baseFrom: h[iH].d, baseHigh: c[iH], close: c[n - 1], why: '', foot: '', pivot: null, pos: null, volR: null, brkVol: null };
+      if (bars < P.minBase) { out.why = '최근 ' + P.look + '거래일 최고가가 ' + bars + '거래일 전이라 베이스가 아직 없음(' + P.minBase + '거래일 이상 필요)'; out.conds.push({ label: '베이스 길이 ≥ ' + P.minBase + '거래일', pass: false, detail: bars + '거래일' }); return out; }
+      const legs = patZigzag(c, iH, P.swing), T = legs.length, depths = legs.map(function (l) { return l.depth; });
+      out.legs = legs; out.T = T;
+      const pc = function (v) { return (v * 100).toFixed(1) + '%'; };
+      const dec = T >= 2 && depths.every(function (d, k) { return k === 0 || d < depths[k - 1]; });
+      const hl = T >= 2 && legs.every(function (l, k) { return k === 0 || l.tp > legs[k - 1].tp; });
+      let volR = null, brk = null;
+      if (n >= 61) { const vv = h.slice(-61).map(function (x) { return x.v; }); if (vv.every(function (x) { return x > 0; })) { const avg = function (a) { return a.reduce(function (s, x) { return s + x; }, 0) / a.length; }; volR = avg(vv.slice(51)) / avg(vv.slice(1, 51)); brk = vv[60] / avg(vv.slice(10, 60)); } }
+      out.volR = volR; out.brkVol = brk;
+      const pivot = T ? legs[T - 1].pp : null, pos = pivot ? c[n - 1] / pivot - 1 : null;
+      out.pivot = pivot; out.pos = pos;
+      out.conds = [
+        { label: '수축 횟수 ' + P.tMin + '~' + P.tMax + '회', pass: T >= P.tMin && T <= P.tMax, detail: T + '회' + (T ? ' (깊이 ' + depths.map(pc).join(' → ') + ')' : ' (' + (P.swing * 100) + '% 이상 조정이 없음)') },
+        { label: '수축마다 직전보다 얕아짐', pass: T >= 2 ? dec : false, detail: T >= 2 ? (dec ? '깊이가 계속 줄어듦' : '직전보다 깊거나 같은 수축이 있음') : '수축 2회 미만' },
+        { label: '저점이 계속 높아짐', pass: T >= 2 ? hl : false, detail: T >= 2 ? legs.map(function (l) { return Math.round(l.tp).toLocaleString('en-US'); }).join(' → ') : '수축 2회 미만' },
+        { label: '첫 수축 깊이 ≤ ' + (P.firstMax * 100) + '%', pass: T ? depths[0] <= P.firstMax : false, detail: T ? pc(depths[0]) : 'N/A' },
+        { label: '마지막 수축 깊이 ≤ ' + (P.lastMax * 100) + '%(타이트)', pass: T ? depths[T - 1] <= P.lastMax : false, detail: T ? pc(depths[T - 1]) + (legs[T - 1].done ? '' : ' (진행 중)') : 'N/A' },
+        { label: '거래량 마름(최근 10일 ÷ 직전 50일 ≤ ' + P.volMax + ')', pass: volR === null ? null : volR <= P.volMax, detail: volR === null ? 'N/A(거래량 없는 날 포함 또는 이력 부족)' : volR.toFixed(2) + '배' },
+        { label: '현재가가 피벗 +' + (P.ext * 100) + '% 이내(추격 구간 아님)', pass: T ? pos <= P.ext : false, detail: T ? '피벗 ' + Math.round(pivot).toLocaleString('en-US') + ', 종가 ' + (pos >= 0 ? '+' : '') + (pos * 100).toFixed(1) + '%' : 'N/A' },
+      ];
+      const fl = out.conds.filter(function (x) { return x.pass === false; }), na = out.conds.filter(function (x) { return x.pass === null; });
+      out.state = fl.length ? 'fail' : (na.length ? 'na' : 'pass');
+      out.why = fl.length ? fl[0].label : (na.length ? na[0].label + ' 판정 불가' : '');
+      if (T) out.foot = Math.max(1, Math.round(bars / 5)) + '주 ' + Math.round(depths[0] * 100) + '/' + Math.round(depths[T - 1] * 100) + ' ' + T + 'T';
+      return out;
+    }
+    // 시장 방향(M): 코스피 50일선 위 + 50일선이 20거래일 전보다 높음. 지수가 71거래일 미만이거나 오래됐거나 누락이 있으면 null.
+    function patMarket(ctx, refDate) {
+      const k = ctx && ctx.kospi ? ctx.kospi : [], m = k.length;
+      if (m < 71) return null;
+      if (refDate && patDayNum(refDate) - patDayNum(k[m - 1][0]) > 7) return null;
+      for (let i = m - 70; i < m; i++) if (patDayNum(k[i][0]) - patDayNum(k[i - 1][0]) > 12) return null;
+      const sma = function (off) { let t = 0; for (let i = m - off - 50; i < m - off; i++) t += k[i][1]; return t / 50; };
+      return { date: k[m - 1][0], close: k[m - 1][1], sma50: sma(0), sma50prev: sma(20), up: k[m - 1][1] > sma(0), rising: sma(0) > sma(20) };
+    }
+    // 6개월 상대강도 백분위: 종목의 126거래일 수익률이 전 종목 분포(정렬된 배열)에서 차지하는 위치(0~100). 분포·두 날짜 종가가 없으면 null.
+    function patRsPct(h, rs) {
+      if (!rs || !rs.rets || rs.rets.length < 300) return null;
+      let a = null, b = null; for (let i = 0; i < h.length; i++) { if (h[i].d === rs.from) a = h[i].c; if (h[i].d === rs.to) b = h[i].c; }
+      if (!(a > 0 && b > 0)) return null;
+      const own = b / a - 1; let lo = 0, hi = rs.rets.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (rs.rets[mid] < own) lo = mid + 1; else hi = mid; }
+      return { pct: lo / rs.rets.length * 100, ret: own };
+    }
+    // ===== /CAN SLIM·VCP 판정(순수 함수) =====
+
+    // ===== CAN SLIM · VCP 조회(화면) =====
+    // 재무가 저장된 종목 중 52주 고가 -25% 이내인 종목만(미너비니 트렌드 템플릿 7번과 같은 기준, 계산량을 줄이는 1차 거름) 일별 시세를 받아
+    // 오닐 CAN SLIM(판정 가능한 항목)과 미너비니 VCP(형태)에 해당하는지 판정한다. 점수를 합치지 않고 항목별 충족/미충족/판정 불가를 보여 준다.
+    // 시세는 시장 DB(/api/pattern/series, DB 약 40만 행 읽음/회)이고 계산은 이 화면에서 한다. 한 번에 후보 360개까지.
+    const PAT = { res: null, meta: null, sortKey: 'rank', sortDir: -1, open: {}, busy: false, shown: 100 };
+    const PAT_MAX = 360;
+    function patMsg(t) { const e = document.getElementById('patMsg'); if (e) e.textContent = t || ''; }
+    function patVcpLabel(r) {
+      if (!r.vcp) return { k: 'na', t: '판정 불가', rank: 1, why: r.why || '' };
+      if (r.vcp.state === 'pass') {
+        if (r.trend.status === 'pass') return { k: 'pass', t: '해당', rank: 4, why: '' };
+        if (r.trend.status === 'na') return { k: 'form', t: '형태 충족 · 추세 일부 판정 불가', rank: 3, why: '트렌드 템플릿 ' + r.trend.nas + '개 조건은 시세 이력이 짧아 판정 불가' };
+        return { k: 'form2', t: '형태만 충족 · 추세 미충족', rank: 2, why: '트렌드 템플릿 미충족: ' + r.trend.fails.join(', ') + '번' };
+      }
+      if (r.vcp.state === 'na') return { k: 'na', t: '판정 불가', rank: 1, why: r.vcp.why };
+      return { k: 'no', t: '미해당', rank: 0, why: r.vcp.why };
+    }
+    const PAT_CS_TXT = { pass: '해당', partial: '부분(판정 가능 항목 모두 충족)', near: '근접(1개 미충족)', no: '미해당' };
+    const PAT_CS_RANK = { pass: 4, partial: 3, near: 2, no: 0 };
+    function patOne(cd, str, ctx, market, ref, s) {
+      const o = cd.o, out = { code: o.code, stock: o.stock, name: o.name, mcap: o.mcap, tv20: o.tv20, price: o.price, fromHi: cd.fromHi, rs: null, volRatio: null, trend: null, vcp: null, why: '' };
+      const h = str ? patParse(str) : [];
+      out.why = str ? (patClean(h, ref) || '') : '시장 DB에 일별 시세가 없음';
+      let cg = null;
+      try { const qg = s ? anQuarterGrowth(s.rows) : null; const er = qg ? qg.rows.find(function (x) { return x.name === 'EPS'; }) : null; cg = er ? er.g[0] : null; } catch (e) { cg = null; }
+      const L = o.list, last = L[L.length - 1];
+      const fin = { cg: cg, e3: L.slice(-3).map(function (d) { return d.epsYoy; }), roe: last ? last.roe : null, shareChg: last ? last.shareChg : null };
+      let px = { ok: false, volRatio: null, rsPct: null, market: market, belowHi: null };
+      if (!out.why) {
+        out.trend = patTrend(h); out.vcp = vcpDetect(h);
+        const rs = patRsPct(h, ctx.rs), vv = h.slice(-51).map(function (x) { return x.v; });
+        let vr = null; if (vv.length === 51 && vv.every(function (x) { return x > 0; })) vr = vv[50] / (vv.slice(0, 50).reduce(function (a, b) { return a + b; }, 0) / 50);
+        out.rs = rs ? rs.pct : null; out.volRatio = vr; out.n = h.length;
+        px = { ok: true, volRatio: vr, rsPct: out.rs, market: market, belowHi: out.trend.belowHi };
+        if (out.trend.belowHi !== null) out.fromHi = -out.trend.belowHi;
+      }
+      out.items = anCanslimItems(fin, px); out.cs = patCanslimState(out.items);
+      out.csRank = PAT_CS_RANK[out.cs.state]; out.vl = patVcpLabel(out); out.vRank = out.vl.rank; out.rank = out.csRank + out.vRank;
+      return out;
+    }
+    async function patRun() {
+      if (PAT.busy) return; PAT.busy = true;
+      try {
+        if (!FT.rows || !FT.snap) { patMsg('재무 표 자료(저장된 종목·시세 요약)를 불러오는 중...'); await ftLoad(false); }
+        if (!FT.rows || !FT.snap || !FSC.stocks) { patMsg('저장된 종목을 불러오지 못했습니다. 위의 「저장된 종목 불러오기·계산」을 먼저 눌러 주세요.'); return; }
+        const g = function (id) { return Number(document.getElementById(id).value) || 0; };
+        const minCap = g('patMinCap') * 1e8, minTv = g('patMinTv') * 1e8, snap = FT.snap.rows || {};
+        const byCode = {}; FSC.stocks.forEach(function (s) { byCode[s.code] = s; });
+        const ex = { noSnap: 0, jump: 0, cap: 0, tv: 0, far: 0, over: 0 }; let cand = [];
+        FT.rows.forEach(function (o) {
+          const sn = o.stock ? snap[o.stock] : null;
+          if (!sn || !(sn[2] > 0) || !(o.price > 0)) { ex.noSnap++; return; }
+          if (sn[9]) { ex.jump++; return; }
+          if (minCap > 0 && !(anFin(o.mcap) && o.mcap >= minCap)) { ex.cap++; return; }
+          if (minTv > 0 && !(anFin(o.tv20) && o.tv20 >= minTv)) { ex.tv++; return; }
+          const fh = o.price / sn[2] - 1; if (fh < -0.25) { ex.far++; return; }
+          cand.push({ o: o, fromHi: fh });
+        });
+        cand.sort(function (a, b) { return b.fromHi - a.fromHi; });
+        if (cand.length > PAT_MAX) { ex.over = cand.length - PAT_MAX; cand = cand.slice(0, PAT_MAX); }
+        if (!cand.length) { PAT.res = []; PAT.meta = { date: FT.snap.date, total: FT.rows.length, cand: 0, ex: ex, market: null }; patMsg(''); patRender(); return; }
+        patMsg('시장 맥락(코스피·상대강도 분포)을 불러오는 중...');
+        const cr = await fetch('/api/pattern/context'), ctx = await cr.json(); if (!cr.ok) throw new Error(ctx.error || '시장 맥락 조회 실패');
+        const ser = {}, codes = cand.map(function (c) { return c.o.stock; }); let ref = ctx.date;
+        for (let i = 0; i < codes.length; i += 120) {
+          patMsg('일별 시세를 불러오는 중... ' + Math.min(i + 120, codes.length) + ' / ' + codes.length);
+          const r = await fetch('/api/pattern/series?codes=' + encodeURIComponent(codes.slice(i, i + 120).join(',')));
+          const d = await r.json(); if (!r.ok) throw new Error(d.error || '시세 조회 실패');
+          Object.keys(d.rows || {}).forEach(function (k) { ser[k] = d.rows[k]; }); ref = d.date || ref;
+        }
+        patMsg('판정 중...');
+        const market = patMarket(ctx, ref);
+        PAT.res = cand.map(function (cd) { return patOne(cd, ser[cd.o.stock], ctx, market, ref, byCode[cd.o.code]); });
+        const lens = PAT.res.filter(function (r) { return r.n; }).map(function (r) { return r.n; }).sort(function (a, b) { return a - b; });
+        PAT.meta = { date: ref, total: FT.rows.length, cand: cand.length, ex: ex, market: market, hasRs: !!ctx.rs, medLen: lens.length ? lens[lens.length >> 1] : null, short: PAT.res.filter(function (r) { return !r.n; }).length };
+        PAT.shown = 100; patMsg(''); patRender();
+      } catch (e) { patMsg('오류: ' + (e.message || e)); } finally { PAT.busy = false; }
+    }
+    function patRender() { return guardedRender('CAN SLIM·VCP 조회', 'patOut', patRenderImpl); }
+    function patSort(k) { if (PAT.sortKey === k) PAT.sortDir = -PAT.sortDir; else { PAT.sortKey = k; PAT.sortDir = k === 'name' ? 1 : -1; } PAT.shown = 100; patRender(); }
+    function patToggle(code) { PAT.open[code] = !PAT.open[code]; patRender(); }
+    function patMore() { PAT.shown += 100; patRender(); }
+    function patFilterRows() {
+      const f = document.getElementById('patFilter').value;
+      return PAT.res.filter(function (r) {
+        return f === 'all' ? true : f === 'cs' ? r.csRank >= 3 : f === 'vcp' ? r.vRank >= 3 : f === 'both' ? (r.csRank >= 3 && r.vRank >= 3) : (r.csRank >= 2 || r.vRank >= 3);
+      });
+    }
+    function patChips(r) {
+      return r.items.filter(function (x) { return x[0].charAt(0) !== 'M'; }).map(function (x) {
+        const L = x[0].charAt(0) + (x[0].charAt(0) === 'A' ? (x[0].indexOf('ROE') > 0 ? 'r' : 'e') : '');
+        const col = x[1] === true ? '#16a34a' : x[1] === false ? '#dc2626' : '#94a3b8';
+        return '<span title="' + escHtml(x[0] + ' — ' + (x[1] === true ? '충족' : x[1] === false ? '미충족' : '판정 불가') + ' · ' + x[2]) + '" style="display:inline-block; min-width:16px; padding:0 2px; margin:0 1px; text-align:center; font-size:11px; font-weight:700; color:#fff; background:' + col + '; border-radius:4px;">' + L + '</span>';
+      }).join('');
+    }
+    const PAT_COL = { pass: '#16a34a', partial: '#0ea5e9', near: '#d97706', form: '#0ea5e9', form2: '#d97706', na: '#94a3b8', no: '#64748b' };
+    function patDetail(r) {
+      const mk = function (p) { return p === true ? '<span style="color:#16a34a; font-weight:700;">충족</span>' : p === false ? '<span style="color:#dc2626; font-weight:700;">미충족</span>' : '<span style="color:#94a3b8;">판정 불가</span>'; };
+      const tbl = function (head, rows) { return '<div style="font-weight:700; font-size:12.5px; margin:8px 0 3px;">' + head + '</div><div style="overflow-x:auto;"><table class="an-tbl"><tbody>' + rows.map(function (x) { return '<tr><td class="an-first" style="text-align:left; white-space:normal;">' + escHtml(x[0]) + '</td><td>' + mk(x[1]) + '</td><td style="text-align:left; white-space:normal;">' + escHtml(x[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>'; };
+      let h = tbl('CAN SLIM 항목 (M은 종목과 무관한 시장 조건이라 종목 판정에서 제외)', r.items);
+      if (r.trend) h += tbl('미너비니 트렌드 템플릿 (VCP의 전제: 상승 추세)', r.trend.checks.map(function (c) { return [c.k + '. ' + c.label, c.pass, c.detail]; }));
+      if (r.vcp) h += tbl('VCP 형태 조건 (종가 기준 · 베이스 고점 ' + fmtYmd(r.vcp.baseFrom) + ' ' + Math.round(r.vcp.baseHigh).toLocaleString() + '원부터 ' + r.vcp.bars + '거래일)', r.vcp.conds.map(function (c) { return [c.label, c.pass, c.detail]; }));
+      if (r.vcp && r.vcp.pos !== null && r.vcp.pos > 0 && anFin(r.vcp.brkVol)) h += '<div style="font-size:11.5px; color:var(--text-muted); margin-top:4px;">피벗 위에 있음: 최근 거래량은 직전 50일 평균의 ' + r.vcp.brkVol.toFixed(2) + '배(돌파 시 +40~50% 이상이 오닐·미너비니의 관행적 기준).</div>';
+      if (r.why) h += '<div style="font-size:12px; margin-top:6px; padding:6px 10px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px;">시세 판정 안 함: ' + escHtml(r.why) + '</div>';
+      return h;
+    }
+    function patRenderImpl() {
+      const out = document.getElementById('patOut'); if (!out) return;
+      if (!PAT.res) { out.innerHTML = ''; return; }
+      const M = PAT.meta, ex = M.ex;
+      let cur = patFilterRows();
+      const k = PAT.sortKey, dir = PAT.sortDir;
+      cur.sort(function (x, y) {
+        const a = x[k], b = y[k];
+        if (typeof a === 'string' || typeof b === 'string') { const c = String(a == null ? '' : a).localeCompare(String(b == null ? '' : b), 'ko'); return c ? dir * c : 0; }
+        const fa = anFin(a), fb = anFin(b); if (!fa && !fb) return x.name < y.name ? -1 : 1; if (!fa) return 1; if (!fb) return -1;
+        return dir * (a - b) || ((y.mcap || 0) - (x.mcap || 0)) || (x.name < y.name ? -1 : 1);
+      });
+      PAT.cur = cur;
+      const nC = PAT.res.filter(function (r) { return r.csRank >= 3; }).length, nV = PAT.res.filter(function (r) { return r.vRank >= 3; }).length, nB = PAT.res.filter(function (r) { return r.csRank >= 3 && r.vRank >= 3; }).length;
+      const mk = M.market ? (M.market.up && M.market.rising ? '<b style="color:#16a34a;">충족</b>' : '<b style="color:#dc2626;">미충족</b>') + ' (코스피 ' + Math.round(M.market.close).toLocaleString() + ' vs 50일선 ' + Math.round(M.market.sma50).toLocaleString() + (M.market.rising ? ', 50일선 상승 중' : ', 50일선 하락 중') + ')' : '<b style="color:#94a3b8;">판정 불가</b> (코스피 지수 이력 부족)';
+      let h = '<div class="meta-line">시세 기준일 <b>' + (M.date ? fmtYmd(M.date) : '없음') + '</b> · 재무가 저장된 종목 ' + M.total + '개 중 52주 고가 -25% 이내 후보 <b>' + M.cand + '</b>개를 판정했습니다.' +
+        '<br>후보에서 뺀 종목: 시세 요약 없음 ' + ex.noSnap + ' · 가격 불연속 의심 ' + ex.jump + ' · 시가총액 기준 미달 ' + ex.cap + ' · 거래대금 기준 미달 ' + ex.tv + ' · 52주 고가 -25% 초과 하락 ' + ex.far + (ex.over ? ' · 후보 상한(' + PAT_MAX + '개) 초과 ' + ex.over + '(고가에 가까운 순으로 남김)' : '') +
+        '<br>시장 조건 <b>M</b>(모든 종목 공통): ' + mk + (M.hasRs ? '' : ' · 전 종목 상대강도 분포를 만들 수 없어 L은 판정 불가') +
+        '<br>판정 결과: CAN SLIM 해당·부분 ' + nC + '개 · VCP 해당·형태 충족 ' + nV + '개 · 둘 다 ' + nB + '개' + (M.medLen ? ' · 후보 시세 이력 중앙값 ' + M.medLen + '거래일' : '') + (M.short ? ' · 시세 판정 못 한 종목 ' + M.short + '개' : '') + '</div>';
+      if (M.medLen && M.medLen < 200) h += '<div style="font-size:12px; margin:6px 0; padding:6px 10px; background:#fffbeb; border:1px solid #fcd34d; border-radius:8px;">저장된 시세 이력이 ' + M.medLen + '거래일(중앙값)로 252일에 못 미쳐 200일선·52주 고저 조건은 판정 불가로 표시됩니다. 「데이터 관리 → 기간 지정 시세 가져오기」로 과거 시세를 늘리면 채워집니다.</div>';
+      const arrow = function (key) { return PAT.sortKey === key ? (PAT.sortDir < 0 ? ' ▼' : ' ▲') : ''; };
+      const th = function (key, label, tip) { return '<th style="cursor:pointer; position:sticky; top:0; z-index:3;" data-k="' + key + '" title="' + escHtml(tip || label) + '" onclick="patSort(this.getAttribute(&quot;data-k&quot;))">' + label + arrow(key) + '</th>'; };
+      h += '<div class="tscroll" style="max-height:72vh;"><table class="an-tbl" id="patTbl"><thead><tr>' + th('name', '종목').replace('<th ', '<th class="an-first" ') + th('mcap', '시가총액') + th('csRank', 'CAN SLIM', '해당 > 부분 > 근접 > 미해당 순') + th('vRank', 'VCP', '해당 > 형태 충족 > 형태만 충족 > 판정 불가 > 미해당 순') + th('fromHi', '52주 고가 대비') + th('rs', '상대강도<br>(6개월 백분위)', '저장 종목이 아니라 시장 DB 전 종목 대비') + th('volRatio', '거래량<br>(50일 대비)') + '</tr></thead><tbody>';
+      cur.slice(0, PAT.shown).forEach(function (r) {
+        const vl = r.vl, csc = PAT_COL[r.cs.state];
+        h += '<tr><td class="an-first"><a href="#" data-code="' + r.code + '" onclick="fscGoAnalyze(this.getAttribute(&quot;data-code&quot;)); return false;" title="종목분석으로 이동">' + escHtml(r.name) + '</a> <a href="#" data-code="' + r.code + '" onclick="patToggle(this.getAttribute(&quot;data-code&quot;)); return false;" style="font-size:11px;">' + (PAT.open[r.code] ? '접기' : '자세히') + '</a></td>' +
+          '<td>' + ftFmt('big', r.mcap) + '</td>' +
+          '<td style="text-align:left; white-space:normal; min-width:150px;"><b style="color:' + csc + ';">' + PAT_CS_TXT[r.cs.state].split('(')[0] + '</b> <span style="font-size:11px;">' + r.cs.passed + '/' + r.cs.total + '</span><br>' + patChips(r) + '</td>' +
+          '<td style="text-align:left; white-space:normal; min-width:130px;"><b style="color:' + PAT_COL[vl.k] + ';">' + vl.t + '</b>' + (r.vcp && r.vcp.foot ? '<br><span style="font-size:11px;" title="Minervini의 풋프린트 표기: 베이스 주 수, 가장 깊은 수축/마지막 수축(%), 수축 횟수(T)">' + escHtml(r.vcp.foot) + '</span>' : '') + (vl.why && vl.k !== 'pass' ? '<br><span style="font-size:10.5px; color:var(--text-muted);">' + escHtml(vl.why) + '</span>' : '') + '</td>' +
+          '<td style="color:' + (anFin(r.fromHi) && r.fromHi >= 0 ? '#dc2626' : '#2563eb') + ';">' + (anFin(r.fromHi) ? (r.fromHi * 100).toFixed(1) + '%' : 'N/A') + '</td>' +
+          '<td>' + (anFin(r.rs) ? r.rs.toFixed(0) : 'N/A') + '</td><td>' + (anFin(r.volRatio) ? r.volRatio.toFixed(2) + '배' : 'N/A') + '</td></tr>';
+        if (PAT.open[r.code]) h += '<tr><td colspan="7" style="text-align:left; white-space:normal; background:#f8fafc;">' + patDetail(r) + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+      if (cur.length > PAT.shown) h += '<button onclick="patMore()" style="margin-top:6px;">더 보기 (' + (cur.length - PAT.shown) + '개 남음)</button>';
+      if (!cur.length) h += '<div class="meta-line">' + (M.cand ? '선택한 조건에 맞는 종목이 없습니다. 「후보 전체」로 바꿔 항목별 결과를 확인해 보세요.' : '후보가 없습니다. 시가총액·거래대금 기준을 낮추거나 시세 요약을 다시 계산해 보세요.') + '</div>';
+      out.innerHTML = h;
+    }
+    function patCsv() {
+      if (!PAT.cur) return;
+      const NL = String.fromCharCode(10), q = function (v) { return '"' + (anFin(v) ? String(Math.round(v * 10000) / 10000) : v == null ? '' : String(v).split('"').join('""')) + '"'; };
+      const stt = function (x) { return x === true ? '충족' : x === false ? '미충족' : '판정 불가'; };
+      const head = ['종목', '종목코드', '시가총액', 'CAN SLIM 판정', 'CAN SLIM 충족/전체', '미충족', '판정 불가', 'VCP 판정', 'VCP 풋프린트', 'VCP 사유', '52주 고가 대비', '상대강도(6개월 백분위)', '거래량 50일 대비'];
+      const lines = [head.map(q).join(',')];
+      PAT.cur.forEach(function (r) { lines.push([r.name, r.stock, r.mcap, PAT_CS_TXT[r.cs.state], r.cs.passed + '/' + r.cs.total, r.cs.fails.join(' '), r.cs.nas.join(' '), r.vl.t, r.vcp ? r.vcp.foot : '', r.vl.why, r.fromHi, r.rs, r.volRatio].map(q).join(',')); });
+      lines.push(['시세 기준일 ' + (PAT.meta && PAT.meta.date || '') + ' · 점검표이며 매수 신호가 아님 · I(기관 수급)는 판정하지 않음 · 종가 기준'].map(q).join(','));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([String.fromCharCode(0xFEFF) + lines.join(NL)], { type: 'text/csv;charset=utf-8' })); a.download = 'canslim_vcp.csv'; a.click();
+    }
+    // ===== /CAN SLIM · VCP 조회(화면) =====
 
     // ===== 재무 표 (재무가 저장된 전 종목의 시세·성장·수익성·밸류를 한 표로 보고 열마다 정렬) =====
     // 자료: 저장된 재무(financial_raw) + 시장 DB의 시세 요약(/api/fin/market-snap: 종가·52주 고저·거래대금·시가총액).
@@ -12806,6 +13120,52 @@ async function handleRequest(request, env) {
       const txt = JSON.stringify(out);
       if (txt.length < 1500000) { try { await env.DB.prepare("INSERT OR REPLACE INTO market_job (k, v) VALUES ('fin_snap', ?)").bind(txt).run(); } catch (e) { console.error("재무 표 시세 요약 캐시 저장 실패:", (e && e.message) || e); } }
       return new Response(txt, { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "private, max-age=60" } });
+    }
+    // CAN SLIM·VCP 조회용 시세 묶음: 고른 종목들의 최근 약 1년(364일) 일별 종가·거래량을 DB 한 번의 스캔으로 내려준다. 계산은 화면에서 한다.
+    // 종목코드 목록은 JSON 한 개로 넘겨(json_each) 바인딩 변수 100개 제한을 피한다. 한 번에 최대 150종목. 날짜 순서는 화면에서 다시 정렬한다.
+    if (pathname === "/api/pattern/series") {
+      const codes = Array.from(new Set((searchParams.get("codes") || "").split(",").map((x) => x.trim()).filter((x) => /^[0-9A-Za-z]{6}$/.test(x)))).slice(0, 150);
+      if (!codes.length) return Response.json({ error: "종목코드가 없습니다." }, { status: 400 });
+      const dRow = await env.DB.prepare("SELECT MAX(market_date) AS d FROM market_raw_daily").first();
+      const date = dRow ? dRow.d : null;
+      if (!date) return Response.json({ date: null, from: null, n: 0, rows: {} });
+      const from = addDaysStr(date, -364);
+      const cols = "stock_code AS sc, COUNT(*) AS n, group_concat(market_date || ',' || close_price || ',' || COALESCE(volume, 0), ';') AS s";
+      let results;
+      try {
+        ({ results } = await env.DB.prepare("SELECT " + cols + " FROM (SELECT stock_code, market_date, close_price, volume FROM market_raw_daily WHERE market_date BETWEEN ?1 AND ?2 AND close_price > 0 AND stock_code IN (SELECT value FROM json_each(?3)) ORDER BY stock_code, market_date) GROUP BY stock_code").bind(from, date, JSON.stringify(codes)).all());
+      } catch (e) {
+        // json_each를 쓸 수 없는 환경이면 90개씩 나눠 조회(스캔이 나눈 횟수만큼 늘어남)
+        results = [];
+        for (let k = 0; k < codes.length; k += 90) {
+          const part = codes.slice(k, k + 90);
+          const r = await env.DB.prepare("SELECT " + cols + " FROM (SELECT stock_code, market_date, close_price, volume FROM market_raw_daily WHERE market_date BETWEEN ?1 AND ?2 AND close_price > 0 AND stock_code IN (" + part.map((_, i) => "?" + (i + 3)).join(",") + ") ORDER BY stock_code, market_date) GROUP BY stock_code").bind(from, date, ...part).all();
+          results = results.concat(r.results || []);
+        }
+      }
+      const rows = {};
+      (results || []).forEach((r) => { if (r.s) rows[r.sc] = r.s; });
+      return new Response(JSON.stringify({ date, from, n: Object.keys(rows).length, rows }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "private, max-age=60" } });
+    }
+    // CAN SLIM의 M(시장 방향)·L(상대강도)에 쓰는 시장 맥락: 코스피 최근 140거래일 종가, 최근 126거래일 수익률의 전 종목 분포(정렬된 배열).
+    // 액면분할·감자 미수정 시세가 만든 극단값(-70% 이하, +400% 이상)은 분포에서 제외(/api/trend/stock과 같은 근사). 종목이 300개 미만이면 분포를 만들지 않는다.
+    if (pathname === "/api/pattern/context") {
+      const dRow = await env.DB.prepare("SELECT MAX(market_date) AS d FROM market_raw_daily").first();
+      const date = dRow ? dRow.d : null;
+      const { results: kRows } = await env.DB.prepare("SELECT market_date, close_price FROM market_index_daily WHERE idx_name = ? ORDER BY market_date DESC LIMIT 140").bind(KOSPI_NAME).all();
+      const kospi = (kRows || []).slice().reverse().map((r) => [r.market_date, r.close_price]);
+      let rs = null;
+      if (date && kRows && kRows.length >= 127 && kRows[0].market_date === date) {
+        const dStart = kRows[126].market_date;
+        const { results: u } = await env.DB.prepare("SELECT stock_code, market_date, close_price FROM market_raw_daily WHERE market_date IN (?1, ?2)").bind(dStart, date).all();
+        const m0 = new Map(), m1 = new Map();
+        for (const r of u || []) { if (r.close_price > 0) (r.market_date === dStart ? m0 : m1).set(r.stock_code, r.close_price); }
+        const rets = [];
+        for (const [code, c0] of m0) { const c1 = m1.get(code); if (c1) { const rr = c1 / c0 - 1; if (rr > -0.7 && rr < 4) rets.push(Math.round(rr * 10000) / 10000); } }
+        rets.sort((a, b) => a - b);
+        if (rets.length >= 300) rs = { from: dStart, to: date, n: rets.length, rets };
+      }
+      return new Response(JSON.stringify({ date, kospi, rs }), { headers: { "content-type": "application/json; charset=utf-8", "cache-control": "private, max-age=60" } });
     }
     // 지주회사 NAV 계산기용: 종목코드 목록의 최신 시가총액(원). 시장 DB의 가장 최근 시가총액 기록일 한 줄씩만 읽는다(기본키 조회).
     if (pathname === "/api/market/caps") {
