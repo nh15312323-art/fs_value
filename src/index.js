@@ -903,8 +903,9 @@ const HTML_PAGE = `<!doctype html>
         ② <b>종가</b>는 시장 DB의 가장 최근 거래일 값입니다(시장 DB에 없는 종목은 공공데이터포털에서 직접 받은 최근 시세·시가총액을 쓰며, 이 경우 52주 값은 N/A)(공표 지연으로 보통 직전 거래일). 수정주가가 아니라서 액면분할·병합이 있으면 52주 위치가 틀릴 수 있어, 가격 이력이 200거래일 미만이거나 하루 ±30% 넘게 변한 날이 있으면 52주 항목은 N/A로 둡니다.<br />
         ③ <b>52주 고가 대비</b> = 종가 ÷ 52주 최고 종가 − 1(0%면 신고가). <b>52주 범위 내 위치</b> = 최저~최고 사이 어디인지(0% 저점·100% 고점). 가격이 싸다/비싸다의 판정이 아니라 추세 확인용입니다.<br />
         ④ <b>성장률</b>: 회기말 = 전년 대비, TTM = 1년 전 같은 분기 TTM 대비, CAGR = 연간(사업보고서) 기준 N년 연평균. CAGR은 시작·끝 값 중 하나라도 0 이하면 N/A, 전년 대비 성장률은 전년 값이 0 이하면 N/A입니다(적자 구간에서 억지로 계산하지 않음). 흑자에서 적자로 바뀐 해의 영업이익·EPS 성장률은 −100%를 넘는 큰 하락 값으로 나오니 값 자체보다 부호와 이익률을 함께 보세요. EPS는 주식수가 30% 넘게 변한 해(분할·증자)가 있으면 N/A. 「영업이익률」의 CAGR은 의미가 없어 대신 N년간 영업이익률 변화(%p)를 넣었습니다.<br />
+        &nbsp;&nbsp;<b>CAGR 보완 3종</b>(매출·영업이익·EPS·FCF 각각, 같은 N년 구간): CAGR은 처음과 끝 두 값만 쓰므로 중간의 한 해 폭증이 가려질 수 있어 함께 봅니다. <b>증가 연도</b> = 전년보다 늘어난 해 수(3/3이면 매년 증가), <b>YoY 중앙값</b> = 매해 증가율의 중앙값(CAGR보다 한참 낮으면 특정 해 영향), <b>최대 1년 기여</b> = 전체 증가분 중 가장 많이 늘어난 한 해의 몫(100%에 가깝거나 넘으면 한 해에 몰린 성장). 구간의 모든 해 값이 있어야 계산하고 하나라도 없으면 N/A입니다. 이 세 지표는 이 앱이 정한 실무용 점검 도구이며, 꾸준히 성장한 기업이 이후에도 성장한다는 근거는 아닙니다(성장 지속성은 약하다는 연구가 있음 — Chan·Karceski·Lakonishok 2003). N이 3년이면 증가율이 3개뿐이라 우연의 영향이 큽니다.<br />
         ⑤ <b>EPS</b> = 지배주주순이익 ÷ 주식수(해당 기간 기준). <b>PER·PBR</b> = 시가총액 ÷ 지배주주순이익·지배주주지분이며, 회기말 열은 사업보고서 값, TTM 열은 TTM·최근 분기말 값으로 계산합니다(같은 현재 시가총액 사용). 순이익·자본이 0 이하면 N/A. 시가총액이 시장 DB에 없으면 종가 × 주식수로 대신하고 * 를 붙입니다.<br />
-        ⑥ <b>ROE·ROIC·FCF·FCF 마진·부채비율</b>은 위 선택(TTM 우선/연간)의 최신값입니다. <b>금융업</b>은 부채·투하자본의 의미가 달라 ROIC·FCF·FCF 마진·부채비율을 표시하지 않습니다(ROE·PBR로 보세요).<br />
+        ⑥ <b>ROE·ROIC·FCF·FCF 마진·주당 FCF·부채비율</b>은 위 선택(TTM 우선/연간)의 최신값이고(주당 FCF = FCF ÷ 주식수), <b>FCF CAGR</b>은 연간 FCF 기준입니다. <b>금융업</b>은 부채·투하자본의 의미가 달라 ROIC·FCF 관련 열(FCF 마진·주당 FCF·FCF CAGR 등)·부채비율을 표시하지 않습니다(ROE·PBR로 보세요).<br />
         ⑦ 연결 기준 우선·재무 원천값은 저장된 그대로이며, 결산월이 12월이 아닌 종목은 ⚠ 가 붙습니다. 이 표의 순위나 값이 초과수익을 낸다는 검증은 하지 않았습니다(참고용, 백테스트 탭에서 방법별로 확인).
       </div>
     </details>
@@ -3087,6 +3088,33 @@ function anCagr(list, key, n) {
   const start = list.find((d) => d.year === last.year - n);
   if (!start || !anFin(last[key]) || !anFin(start[key]) || last[key] <= 0 || start[key] <= 0) return null;
   return Math.pow(last[key] / start[key], 1 / n) - 1;
+}
+// CAGR 보완 지표(이 앱의 정의, 실무 관행 수준 — 학술적으로 검증된 기준선 아님). CAGR은 처음과 끝 두 값만 쓰므로 중간의 한 해 폭증·급락이 가려진다.
+// 같은 N년 구간(최근 연간 값과 N년 전 값 포함, 연속된 N+1개 연도)의 값이 모두 있을 때만 계산하고, 하나라도 없으면 null(빠진 해를 메우지 않음).
+//  ups  = 전년보다 값이 커진 해의 수(N번 중). 수준 비교라 적자·음수 구간에서도 계산 가능
+//  med  = 전년 대비 증가율 N개의 중앙값. 한 해의 폭증은 중앙값에 거의 영향이 없다. 전년 값이 한 번이라도 0 이하면 null(앱 공통 규칙)
+//  share = 구간 전체 증가분(끝 − 시작) 중 가장 많이 늘어난 한 해가 차지한 비율. 100%에 가깝거나 넘으면 성장이 한 해에 몰린 것. 전체 증가분이 0 이하면 null
+function anSteady(list, key, n) {
+  const last = list[list.length - 1]; if (!last || !(n >= 1)) return null;
+  const by = {}; list.forEach((d) => { by[d.year] = d; });
+  const v = [];
+  for (let y = last.year - n; y <= last.year; y++) {
+    const d = by[y];
+    if (!d || !anFin(d[key])) return null;
+    // EPS는 구간 중 주식수가 30% 넘게 변한 해가 있으면(분할·증자) 계산하지 않음 — anCagr과 같은 규칙
+    if (key === 'eps' && y > last.year - n && anFin(d.shareChg) && Math.abs(d.shareChg) > 0.3) return null;
+    v.push(d[key]);
+  }
+  let ups = 0, maxD = -Infinity, gOk = true; const g = [];
+  for (let i = 1; i < v.length; i++) {
+    if (v[i] > v[i - 1]) ups++;
+    if (v[i] - v[i - 1] > maxD) maxD = v[i] - v[i - 1];
+    if (v[i - 1] > 0) g.push(v[i] / v[i - 1] - 1); else gOk = false;
+  }
+  let med = null;
+  if (gOk) { const sg = g.slice().sort((a, b) => a - b), m = sg.length >> 1; med = sg.length % 2 ? sg[m] : (sg[m - 1] + sg[m]) / 2; }
+  const tot = v[n] - v[0];
+  return { n: n, ups: ups, upFrac: ups / n, med: med, share: tot > 0 ? maxD / tot : null };
 }
 // 값이 있는 연도들의 기간(시작~끝)과 유효연도 수
 function anPeriod(list, key, n) {
@@ -6038,6 +6066,9 @@ function guideOpen(id) {
       { k: 'revGFY', g: 'rev', l: '매출 성장률(회기말)', f: 'pct', d: -1, sg: 1, t: '최근 사업보고서 매출 ÷ 전년 − 1' },
       { k: 'revGTTM', g: 'rev', l: '매출 성장률(TTM)', f: 'pct', d: -1, sg: 1, t: '최근 TTM ÷ 1년 전 같은 분기 TTM − 1' },
       { k: 'revCagr', g: 'rev', l: '매출 CAGR', f: 'pct', d: -1, sg: 1, t: '연간(사업보고서) 기준 N년 연평균 성장률. 위 선택에서 3년/5년. 시작·끝 값이 모두 양수일 때만' },
+      { k: 'revUp', g: 'rev', l: '매출 증가 연도(N년 중)', f: 'upN', d: -1, t: 'CAGR 구간의 매 해를 전년과 비교해 늘어난 해의 수. 3/3이면 매년 증가. 구간 중 한 해라도 값이 없으면 N/A' },
+      { k: 'revMed', g: 'rev', l: '매출 YoY 중앙값', f: 'pct', d: -1, sg: 1, t: 'CAGR 구간의 전년 대비 증가율 N개의 중앙값. 한 해의 폭증은 중앙값에 거의 영향이 없어, CAGR보다 한참 낮으면 특정 해의 영향이 큰 것. 구간 중 전년 값이 0 이하인 해가 있으면 N/A' },
+      { k: 'revTop', g: 'rev', l: '매출 최대 1년 기여', f: 'pct0', d: 1, t: '구간 전체 증가분(끝 − 시작) 중 가장 많이 늘어난 한 해의 몫. 100%에 가깝거나 넘으면 성장이 한 해에 몰린 것(나머지 해는 정체·감소). 낮을수록 고른 성장이라 오름차순이 처음. 전체 증가분이 0 이하면 N/A' },
       { k: 'ebitFY', g: 'op', l: '영업이익(회기말)', f: 'big', d: -1 },
       { k: 'ebitTTM', g: 'op', l: '영업이익(TTM)', f: 'big', d: -1 },
       { k: 'opmFY', g: 'op', l: '영업이익률(회기말)', f: 'pct', d: -1 },
@@ -6046,15 +6077,26 @@ function guideOpen(id) {
       { k: 'ebitGFY', g: 'op', l: '영업이익 성장률(회기말)', f: 'pct', d: -1, sg: 1, t: '전년 값이 양수일 때만 계산(전년이 적자면 N/A). 흑자→적자로 바뀌면 −100%를 넘는 하락으로 나옴' },
       { k: 'ebitGTTM', g: 'op', l: '영업이익 성장률(TTM)', f: 'pct', d: -1, sg: 1 },
       { k: 'ebitCagr', g: 'op', l: '영업이익 CAGR', f: 'pct', d: -1, sg: 1, t: '시작·끝 값이 모두 양수일 때만 계산(적자 구간이 끼면 N/A)' },
+      { k: 'ebitUp', g: 'op', l: '영업이익 증가 연도(N년 중)', f: 'upN', d: -1, t: 'CAGR 구간의 매 해를 전년과 비교해 늘어난 해의 수(적자 구간도 값 크기로 비교). 구간 중 한 해라도 값이 없으면 N/A' },
+      { k: 'ebitMed', g: 'op', l: '영업이익 YoY 중앙값', f: 'pct', d: -1, sg: 1, t: 'CAGR 구간의 전년 대비 증가율 N개의 중앙값. 구간 중 전년 값이 0 이하(적자)인 해가 있으면 N/A' },
+      { k: 'ebitTop', g: 'op', l: '영업이익 최대 1년 기여', f: 'pct0', d: 1, t: '구간 전체 증가분 중 가장 많이 늘어난 한 해의 몫. 100%에 가깝거나 넘으면 한 해에 몰린 성장. 낮을수록 고른 성장. 전체 증가분이 0 이하면 N/A' },
       { k: 'epsFY', g: 'eps', l: 'EPS(회기말)', f: 'won', d: -1, t: '지배주주순이익 ÷ 주식수(해당 기간 기준)' },
       { k: 'epsTTM', g: 'eps', l: 'EPS(TTM)', f: 'won', d: -1 },
       { k: 'epsGFY', g: 'eps', l: 'EPS 성장률(회기말)', f: 'pct', d: -1, sg: 1, t: '주식수가 30% 넘게 변한 해(분할·증자)는 왜곡되어 N/A' },
       { k: 'epsGTTM', g: 'eps', l: 'EPS 성장률(TTM)', f: 'pct', d: -1, sg: 1 },
       { k: 'epsCagr', g: 'eps', l: 'EPS CAGR', f: 'pct', d: -1, sg: 1, t: '구간 중 주식수가 30% 넘게 변하면 N/A' },
+      { k: 'epsUp', g: 'eps', l: 'EPS 증가 연도(N년 중)', f: 'upN', d: -1, t: 'CAGR 구간의 매 해를 전년과 비교해 늘어난 해의 수. 구간 중 주식수가 30% 넘게 변한 해가 있으면 N/A' },
+      { k: 'epsMed', g: 'eps', l: 'EPS YoY 중앙값', f: 'pct', d: -1, sg: 1, t: 'CAGR 구간의 전년 대비 증가율 N개의 중앙값. 전년 EPS가 0 이하인 해가 있거나 주식수가 30% 넘게 변하면 N/A' },
+      { k: 'epsTop', g: 'eps', l: 'EPS 최대 1년 기여', f: 'pct0', d: 1, t: '구간 전체 증가분 중 가장 많이 늘어난 한 해의 몫. 낮을수록 고른 성장. 전체 증가분이 0 이하면 N/A' },
       { k: 'roe', g: 'q', l: 'ROE', f: 'pct', d: -1, t: '지배주주순이익 ÷ 평균 지배주주지분. 위 선택(TTM 우선/연간)의 최신 기준' },
       { k: 'roic', g: 'q', l: 'ROIC', f: 'pct', d: -1, t: '세후영업이익 ÷ 투하자본(정의는 종목분석 탭과 동일). 금융업은 N/A' },
       { k: 'fcf', g: 'q', l: 'FCF', f: 'big', d: -1, t: '영업현금흐름 − CAPEX. 금융업은 N/A' },
       { k: 'fcfm', g: 'q', l: 'FCF 마진', f: 'pct', d: -1, t: 'FCF ÷ 매출. 금융업은 N/A' },
+      { k: 'fcfps', g: 'q', l: '주당 FCF', f: 'won', d: -1, t: 'FCF ÷ 주식수(위 선택의 TTM 우선/연간 기준, EPS와 같은 주식수). 금융업은 N/A. 주식수를 못 구하면 N/A' },
+      { k: 'fcfCagr', g: 'q', l: 'FCF CAGR', f: 'pct', d: -1, sg: 1, t: '연간(사업보고서) FCF 기준 N년 연평균 성장률. 시작·끝 FCF가 모두 양수일 때만(FCF 적자 구간이 끼면 N/A). 금융업은 N/A. FCF는 유형자산 취득이 확인될 때만 만들어집니다' },
+      { k: 'fcfUp', g: 'q', l: 'FCF 증가 연도(N년 중)', f: 'upN', d: -1, t: 'CAGR 구간의 매 해를 전년과 비교해 FCF가 늘어난 해의 수. 구간 중 한 해라도 FCF가 없으면 N/A. 금융업은 N/A' },
+      { k: 'fcfMed', g: 'q', l: 'FCF YoY 중앙값', f: 'pct', d: -1, sg: 1, t: 'CAGR 구간의 전년 대비 FCF 증가율 N개의 중앙값. 전년 FCF가 0 이하인 해가 있으면 N/A. 금융업은 N/A' },
+      { k: 'fcfTop', g: 'q', l: 'FCF 최대 1년 기여', f: 'pct0', d: 1, t: '구간 전체 FCF 증가분 중 가장 많이 늘어난 한 해의 몫. 100%에 가깝거나 넘으면 한 해에 몰린 증가(FCF는 변동이 커서 특히 확인). 낮을수록 고름. 금융업은 N/A' },
       { k: 'de', g: 'q', l: '부채비율', f: 'pct0', d: 1, t: '총부채 ÷ 총자본. 낮을수록 위(오름차순이 처음). 금융업은 N/A' },
       { k: 'perFY', g: 'val', l: 'PER(회기말)', f: 'x1', d: 1, t: '시가총액 ÷ 최근 사업보고서 지배주주순이익. 순이익이 0 이하면 N/A' },
       { k: 'perTTM', g: 'val', l: 'PER(TTM)', f: 'x1', d: 1, t: '시가총액 ÷ TTM 지배주주순이익' },
@@ -6069,6 +6111,7 @@ function guideOpen(id) {
     }
     function ftFmt(f, v) {
       if (!anFin(v)) return 'N/A';
+      if (f === 'upN') { const n = FT.nY || 3; return Math.round(v * n) + '/' + n; } // 값은 비율(증가한 해 ÷ N)로 저장해 정렬하고, 화면에는 3/3처럼 보인다
       return f === 'won' ? Math.round(v).toLocaleString() : f === 'big' ? ftBig(v) : f === 'pct' ? (v * 100).toFixed(1) + '%' : f === 'pct0' ? Math.round(v * 100) + '%'
         : f === 'pp' ? (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%p' : f === 'x1' ? v.toFixed(1) + '배' : f === 'x2' ? v.toFixed(2) + '배'
         : f === 'vol' ? (Math.abs(v) >= 1e4 ? (v / 1e4).toFixed(1) + '만' : Math.round(v).toLocaleString()) : String(v);
@@ -6104,6 +6147,12 @@ function guideOpen(id) {
       o.opmChg = (st && anFin(st.opm) && anFin(L.opm)) ? L.opm - st.opm : null;
       o.ebitGFY = L.ebitYoy; o.ebitGTTM = T ? T.ebitYoy : null; o.ebitCagr = anCagr(list, 'ebit', nYears);
       o.epsFY = L.eps; o.epsTTM = T ? T.eps : null; o.epsGFY = L.epsYoy; o.epsGTTM = T ? T.epsYoy : null; o.epsCagr = anCagr(list, 'eps', nYears);
+      const sRev = anSteady(list, 'revenue', nYears), sEbit = anSteady(list, 'ebit', nYears), sEps = anSteady(list, 'eps', nYears), sFcf = anSteady(list, 'fcf', nYears);
+      o.revUp = sRev ? sRev.upFrac : null; o.revMed = sRev ? sRev.med : null; o.revTop = sRev ? sRev.share : null;
+      o.ebitUp = sEbit ? sEbit.upFrac : null; o.ebitMed = sEbit ? sEbit.med : null; o.ebitTop = sEbit ? sEbit.share : null;
+      o.epsUp = sEps ? sEps.upFrac : null; o.epsMed = sEps ? sEps.med : null; o.epsTop = sEps ? sEps.share : null;
+      o.fcfCagrR = anCagr(list, 'fcf', nYears); o.fcfUpR = sFcf ? sFcf.upFrac : null; o.fcfMedR = sFcf ? sFcf.med : null; o.fcfTopR = sFcf ? sFcf.share : null;
+      o.fcfpsR = (anFin(P.fcf) && anFin(P.shares) && P.shares > 0) ? P.fcf / P.shares : null; // 주식수는 해당 기간(TTM이면 최근 분기 기준) 값 그대로. 못 구하면 다른 기간 주식수로 메우지 않는다
       o.roe = P.roe; o.roicR = P.roic; o.fcfR = P.fcf; o.fcfmR = P.fcfm; o.deR = P.de;
       o.perFY = (o.mcap && pos(L.ni)) ? o.mcap / L.ni : null; o.perTTM = (o.mcap && T && pos(T.ni)) ? o.mcap / T.ni : null;
       o.pbrFY = (o.mcap && pos(L.equity)) ? o.mcap / L.equity : null; o.pbrTTM = (o.mcap && T && pos(T.equity)) ? o.mcap / T.equity : null;
@@ -6137,6 +6186,7 @@ function guideOpen(id) {
       if (!FSC.stocks || !FT.snap) return;
       const basis = document.getElementById('ftBasis').value, nY = Number(document.getElementById('ftN').value) || 3;
       const key = basis + '|' + nY;
+      FT.nY = nY;
       if (recompute || FT.key !== key) {
         FT.rows = FSC.stocks.map(function (s) { try { return ftCompute(s, (FT.snap.rows && FT.snap.rows[s.stock]) || ftLiveSnap(s.stock), FT.snap.date, basis, nY); } catch (e) { return null; } }).filter(Boolean);
         FT.key = key;
@@ -6170,6 +6220,7 @@ function guideOpen(id) {
         r.indTxt = indLabel(IND.map[r.stock]) || '(미확인)'; r.sec = finSectorOf(IND.map[r.stock], r.name);
         const fin = !!(r.sec && r.sec.fin); r.fin = fin;
         r.roic = fin ? null : r.roicR; r.fcf = fin ? null : r.fcfR; r.fcfm = fin ? null : r.fcfmR; r.de = fin ? null : r.deR;
+        r.fcfps = fin ? null : r.fcfpsR; r.fcfCagr = fin ? null : r.fcfCagrR; r.fcfUp = fin ? null : r.fcfUpR; r.fcfMed = fin ? null : r.fcfMedR; r.fcfTop = fin ? null : r.fcfTopR;
       });
       let cur = FT.rows.slice();
       const q = (document.getElementById('ftQ').value || '').trim().toLowerCase();
@@ -6223,8 +6274,8 @@ function guideOpen(id) {
       const NL = String.fromCharCode(10), q = function (v) { return '"' + (anFin(v) ? String(Math.round(v * 10000) / 10000) : v == null ? '' : String(v).split('"').join('""')) + '"'; };
       const head = ['종목', '종목코드', '업종', '재무 FY 기준', '재무 TTM 기준'].concat(FT_COLS.map(function (c) { return c.l; }));
       const lines = [head.map(q).join(',')];
-      FT.result.forEach(function (r) { lines.push([r.name, r.stock, r.indTxt, r.fyTxt, r.ttmTxt].concat(FT_COLS.map(function (c) { return r[c.k]; })).map(q).join(',')); });
-      lines.push(['시세 기준일 ' + (FT.snap && FT.snap.date || '') + ' · 금액 단위 원 · 비율은 소수(0.1=10%) · 금융업은 ROIC·FCF·FCF마진·부채비율 비움'].map(q).join(','));
+      FT.result.forEach(function (r) { lines.push([r.name, r.stock, r.indTxt, r.fyTxt, r.ttmTxt].concat(FT_COLS.map(function (c) { return (c.f === 'upN' && anFin(r[c.k])) ? Math.round(r[c.k] * (FT.nY || 3)) : r[c.k]; })).map(q).join(',')); }); // 증가 연도는 3/3 대신 숫자(엑셀이 날짜로 바꾸는 것 방지)
+      lines.push(['시세 기준일 ' + (FT.snap && FT.snap.date || '') + ' · 금액 단위 원 · 비율은 소수(0.1=10%) · 금융업은 ROIC·FCF·FCF마진·주당FCF·FCF CAGR·부채비율 비움 · 증가 연도는 CAGR 구간 N년 중 늘어난 해의 수'].map(q).join(','));
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\\uFEFF' + lines.join(NL)], { type: 'text/csv;charset=utf-8' })); a.download = 'fin_table.csv'; a.click();
     }
     // ===== /재무 표 =====

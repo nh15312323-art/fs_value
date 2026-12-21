@@ -83,8 +83,20 @@ ok('A EPS(회기말·TTM)·성장률·CAGR', near(A.epsFY, 0.08 * R(2024) / 1e7)
 ok('A PER·PBR (회기말: 사업보고서 값 / TTM: TTM·최근 분기말 값, 시총 3조)', near(A.perFY, 3e12 / (0.08 * R(2024))) && near(A.perTTM, 3e12 / ttmNi) && near(A.pbrFY, 3e12 / eq(2024)) && near(A.pbrTTM, 3e12 / eq(2025)), [A.perFY, A.perTTM, A.pbrFY, A.pbrTTM].join());
 ok('A 부채비율·FCF·FCF 마진 = TTM 우선 기준(최근 분기말 부채/자본, TTM FCF)', near(A.deR, 1500e8 / eq(2025)) && near(A.fcfR, 0.08 * ttmRev) && near(A.fcfmR, 0.08, 1e-9) && A.basisTxt === 'TTM 2025 2Q', [A.deR, A.fcfR, A.fcfmR, A.basisTxt].join());
 ok('A 재무 기준 표기', A.fyTxt === '2024 연간' && A.ttmTxt === 'TTM 2025 2Q');
-// ---- 화면에 보이는 글자
 const cell = (name, label) => pg.evaluate(([n, l]) => { const ths = Array.prototype.map.call(document.querySelectorAll('#ftTbl thead th'), (t) => t.getAttribute('data-k')); const col = FT_COLS.findIndex((c) => c.l === l); const key = FT_COLS[col].k; const idx = ths.indexOf(key); const tr = Array.prototype.filter.call(document.querySelectorAll('#ftTbl tbody tr'), (r) => r.querySelector('td.an-first a').textContent.trim() === n)[0]; return tr.children[idx].textContent.trim(); }, [name, label]);
+// ---- CAGR 보완 지표·주당 FCF·FCF CAGR (손계산: 매출·EPS·FCF는 매년 +10%, 영업이익 = 이익률 × 매출)
+const med = (xs) => { const t = xs.slice().sort((x, y) => x - y), m = t.length >> 1; return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2; };
+const stat = (f, ys) => { const v = ys.map(f), g = [], d = []; for (let i = 1; i < v.length; i++) { g.push(v[i] / v[i - 1] - 1); d.push(v[i] - v[i - 1]); } return { up: d.filter((x) => x > 0).length / d.length, med: med(g), top: Math.max.apply(null, d) / (v[v.length - 1] - v[0]) }; };
+const ST_R = stat(R, [2021, 2022, 2023, 2024]), ST_E = stat((y) => opm(y) * R(y), [2021, 2022, 2023, 2024]);
+const AS = await pg.evaluate(() => { const r = FT.rows.filter((x) => x.name === '우량전자')[0]; return { revUp: r.revUp, revMed: r.revMed, revTop: r.revTop, ebitUp: r.ebitUp, ebitMed: r.ebitMed, ebitTop: r.ebitTop, epsUp: r.epsUp, epsMed: r.epsMed, epsTop: r.epsTop, fcfps: r.fcfpsR, fcfCagr: r.fcfCagrR, fcfUp: r.fcfUpR, fcfMed: r.fcfMedR, fcfTop: r.fcfTopR }; });
+ok('A 매출 보완 지표: 증가 3/3, YoY 중앙값 10%, 최대 1년 기여 1.21/3.31', near(AS.revUp, 1) && near(AS.revMed, ST_R.med, 1e-9) && near(AS.revTop, ST_R.top, 1e-9) && near(AS.revTop, 1.21 / 3.31, 1e-9), JSON.stringify([AS.revUp, AS.revMed, AS.revTop]));
+ok('A 영업이익 보완 지표(이익률 상승분 포함) 손계산 일치', near(AS.ebitUp, ST_E.up) && near(AS.ebitMed, ST_E.med, 1e-9) && near(AS.ebitTop, ST_E.top, 1e-9), JSON.stringify([AS.ebitUp, AS.ebitMed, AS.ebitTop, ST_E]));
+ok('A EPS 보완 지표(주식수 불변): 3/3·10%·1.21/3.31', near(AS.epsUp, 1) && near(AS.epsMed, 0.1, 1e-9) && near(AS.epsTop, 1.21 / 3.31, 1e-9), JSON.stringify([AS.epsUp, AS.epsMed, AS.epsTop]));
+ok('A FCF: 주당 FCF = TTM FCF ÷ 1천만 주, FCF CAGR 10%, 보완 지표 3/3·10%·1.21/3.31', near(AS.fcfps, 0.08 * ttmRev / 1e7) && near(AS.fcfCagr, 0.1, 1e-9) && near(AS.fcfUp, 1) && near(AS.fcfMed, 0.1, 1e-9) && near(AS.fcfTop, 1.21 / 3.31, 1e-9), JSON.stringify(AS));
+ok('화면 표기: 증가 연도 3/3, FCF CAGR 10.0%, 최대 1년 기여 37%, 주당 FCF 원 단위', await cell('우량전자', '매출 증가 연도(N년 중)') === '3/3' && await cell('우량전자', 'FCF CAGR') === '10.0%' && await cell('우량전자', '매출 최대 1년 기여') === '37%' && await cell('우량전자', '주당 FCF') === Math.round(0.08 * ttmRev / 1e7).toLocaleString() && await cell('우량전자', 'FCF 증가 연도(N년 중)') === '3/3', [await cell('우량전자', '매출 증가 연도(N년 중)'), await cell('우량전자', 'FCF CAGR'), await cell('우량전자', '매출 최대 1년 기여'), await cell('우량전자', '주당 FCF')].join(' | '));
+const BS = await pg.evaluate(() => { const r = FT.rows.filter((x) => x.name === '부진화학')[0]; return { revUp: r.revUp, revMed: r.revMed, revTop: r.revTop, fcfCagr: r.fcfCagrR, ebitUp: r.ebitUp, ebitTop: r.ebitTop }; });
+ok('B 매년 −5% 감소: 증가 0/3, 중앙값 −5%, 전체가 줄었으므로 최대 기여 N/A, FCF CAGR −5%, 적자 전환 영업이익도 증가 0/3', BS.revUp === 0 && near(BS.revMed, -0.05, 1e-9) && BS.revTop === null && near(BS.fcfCagr, -0.05, 1e-9) && BS.ebitUp === 0 && BS.ebitTop === null && await cell('부진화학', '매출 증가 연도(N년 중)') === '0/3' && await cell('부진화학', '매출 최대 1년 기여') === 'N/A', JSON.stringify(BS));
+// ---- 화면에 보이는 글자
 ok('화면 표기: 종가 24,000 · 52주 고가 대비 -20.0% · 위치 50% · 시총 3.00조', await cell('우량전자', '종가') === '24,000' && await cell('우량전자', '52주 고가 대비') === '-20.0%' && await cell('우량전자', '52주 범위 내 위치') === '50%' && await cell('우량전자', '시가총액') === '3.00조');
 ok('화면 표기: 매출액(회기말) 억 단위, 성장률 10.0%, EPS 원, PER 배', (await cell('우량전자', '매출액(회기말)')).endsWith('억') && await cell('우량전자', '매출 성장률(회기말)') === '10.0%' && await cell('우량전자', 'EPS(회기말)') === Math.round(0.08 * R(2024) / 1e7).toLocaleString() && (await cell('우량전자', 'PER(회기말)')).endsWith('배'));
 // ---- N/A 처리
@@ -103,6 +115,8 @@ const F = await pg.evaluate(() => { const r = FT.rows.filter((x) => x.name === '
 ok('F 가격 불연속(±30%/일) 의심: 52주 항목 N/A, 종가는 표시', F.hi === null && F.pos === null && F.note.indexOf('불연속') >= 0 && F.price === 30000, JSON.stringify(F));
 // ---- 금융업
 const D = await pg.evaluate(() => { const r = FT.rows.filter((x) => x.name === '모의은행')[0]; return { fin: r.fin, roic: r.roic, fcf: r.fcf, fcfm: r.fcfm, de: r.de, roe: r.roe, per: r.perFY }; });
+const DB = await pg.evaluate(() => { const r = FT.rows.filter((x) => x.name === '모의은행')[0]; return { fcfps: r.fcfps, fcfCagr: r.fcfCagr, fcfUp: r.fcfUp, fcfMed: r.fcfMed, fcfTop: r.fcfTop, revUp: r.revUp }; });
+ok('금융업: 주당 FCF·FCF CAGR·FCF 보완 지표 N/A(화면도 N/A), 매출 보완 지표는 표시', DB.fcfps === null && DB.fcfCagr === null && DB.fcfUp === null && DB.fcfMed === null && DB.fcfTop === null && DB.revUp === 1 && await cell('모의은행', '주당 FCF') === 'N/A' && await cell('모의은행', 'FCF CAGR') === 'N/A', JSON.stringify(DB));
 ok('금융업(KSIC 64): ROIC·FCF·FCF 마진·부채비율 N/A, ROE·PER은 표시, 「금융」 표시', D.fin === true && D.roic === null && D.fcf === null && D.fcfm === null && D.de === null && D.roe != null && D.per > 0 && (await pg.innerText('#ftTbl tbody tr:first-child td.an-first')).includes('금융'), JSON.stringify(D));
 const AR = await pg.evaluate(() => { const r = FT.rows.filter((x) => x.name === '우량전자')[0]; return { roic: r.roic, fcf: r.fcf, de: r.de }; });
 ok('일반 기업은 ROIC·FCF·부채비율 표시', AR.roic != null && AR.fcf != null && AR.de != null, JSON.stringify(AR));
@@ -154,6 +168,8 @@ await pg.selectOption('#ftInd', '');
 await pg.selectOption('#ftN', '5'); await pg.waitForTimeout(200);
 const A5 = await pg.evaluate(() => { const r = FT.rows.filter((x) => x.name === '우량전자')[0]; return { c: r.revCagr, m: r.opmChg, e: r.ebitCagr }; });
 ok('CAGR·마진 변화 5년으로 바꾸면 2019년 기준: 이익률 +5%p, 영업이익 CAGR 손계산 일치', near(A5.c, 0.1, 1e-9) && near(A5.m, 0.05) && near(A5.e, Math.pow(0.15 * R(2024) / (0.10 * R(2019)), 1 / 5) - 1), JSON.stringify(A5));
+const A5s = await pg.evaluate(() => { const r = FT.rows.filter((x) => x.name === '우량전자')[0]; return { up: r.revUp, top: r.revTop, nY: FT.nY, f: r.fcfCagrR }; });
+ok('N=5로 바꾸면 보완 지표도 같은 5년 구간: 증가 5/5, 기여 = 1.1^4/(1+1.1+1.21+1.331+1.4641), FCF CAGR 10%', A5s.nY === 5 && near(A5s.up, 1) && near(A5s.top, Math.pow(1.1, 4) / (1 + 1.1 + 1.21 + 1.331 + 1.4641), 1e-9) && near(A5s.f, 0.1, 1e-9) && await cell('우량전자', '매출 증가 연도(N년 중)') === '5/5', JSON.stringify(A5s));
 await pg.selectOption('#ftBasis', 'annual'); await pg.waitForTimeout(200);
 const Aa = await pg.evaluate(() => { const r = FT.rows.filter((x) => x.name === '우량전자')[0]; return { b: r.basisTxt, de: r.deR, fcf: r.fcfR, rev: r.revTTM }; });
 ok('ROE·FCF 기준을 연간으로: 2024 연간 값(부채비율=1500억÷2024 자본), 매출 TTM 열은 그대로', Aa.b === '2024 연간' && near(Aa.de, 1500e8 / eq(2024)) && near(Aa.fcf, 0.08 * R(2024)) && near(Aa.rev, ttmRev), JSON.stringify(Aa));
@@ -169,6 +185,7 @@ ok('CSV: 머리글에 요청 항목, 종목 6행 + 설명 1행, BOM', csv.charCo
 const aLine = lines.filter((l) => l.startsWith('"우량전자"'))[0];
 ok('CSV: 우량전자 값이 원 단위 숫자로 들어감(종가 24000, 시총 3e12)', aLine && aLine.includes('"24000"') && aLine.includes('"3000000000000"'), (aLine || '').slice(0, 120));
 const bank = lines.filter((l) => l.startsWith('"모의은행"'))[0];
+ok('CSV: 새 열 머리글 포함, 증가 연도는 3/3이 아닌 숫자(엑셀 날짜 변환 방지)', lines[0].includes('"주당 FCF"') && lines[0].includes('"FCF CAGR"') && lines[0].includes('"FCF 최대 1년 기여"') && aLine.indexOf('"3/3"') < 0 && aLine.indexOf('"5/5"') < 0, '');
 ok('CSV: 금융업 ROIC·FCF 칸은 비어 있음', bank && (bank.match(/""/g) || []).length >= 4);
 // ---- 모양
 const overflow = await pg.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
